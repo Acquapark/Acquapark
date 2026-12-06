@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CalendarClock, Lock, Plus, Printer, RotateCcw, Search, Ticket as TicketIcon, Trash2 } from "lucide-react";
+import { CalendarClock, CreditCard, Lock, Plus, Printer, RotateCcw, Search, Ticket as TicketIcon, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -23,6 +23,7 @@ import { VendasOnlineTab } from "@/components/bilheteria/VendasOnlineTab";
 import type { PedidoOnline } from "@/lib/venda-online/servidor";
 import { getAutoPrint, imprimirIngresso, imprimirIngressos } from "@/lib/print-ingresso";
 import { RemarcarModal } from "@/components/bilheteria/RemarcarModal";
+import { AlterarPagamentoModal } from "@/components/bilheteria/AlterarPagamentoModal";
 import { cancelarIngresso, excluirIngresso, reativarIngresso, remarcarIngressos } from "./actions";
 
 const STATUS_OPTIONS: IngressoStatus[] = ["Disponível", "Utilizado", "Cancelado", "Expirado"];
@@ -55,6 +56,7 @@ export function BilheteriaClient({
   const [statusFiltro, setStatusFiltro] = useState("Todos");
   const [tipoFiltro, setTipoFiltro] = useState("Todos");
   const [remarcando, setRemarcando] = useState<Ingresso | null>(null);
+  const [alterandoPagamento, setAlterandoPagamento] = useState<Ingresso | null>(null);
   const [de, setDe] = useState(periodo.de);
   const [ate, setAte] = useState(periodo.ate);
 
@@ -383,6 +385,17 @@ export function BilheteriaClient({
                               Alterar data
                             </Button>
                           )}
+                          {i.status !== "Cancelado" && !i.online && i.valor > 0 && pode("ingressos.alterar_pagamento") && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setAlterandoPagamento(i)}
+                              title="Corrigir a forma de pagamento desta venda"
+                            >
+                              <CreditCard size={13} />
+                              Pagamento
+                            </Button>
+                          )}
                           {i.status === "Disponível" && pode("ingressos.cancelar") && (
                             <Button
                               variant="ghost"
@@ -461,6 +474,7 @@ export function BilheteriaClient({
           onConfirmar={(novaData, motivo) => remarcarIngressos({ ingressoIds: [remarcando.id], novaData, motivo })}
         />
       )}
+      {alterandoPagamento && <AlterarPagamentoModal ingresso={alterandoPagamento} onClose={() => setAlterandoPagamento(null)} />}
       <IngressoQrModal open={!!qrIngresso} onClose={() => setQrIngresso(null)} ingresso={qrIngresso} title={qrTitle} />
     </div>
   );

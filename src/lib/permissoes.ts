@@ -163,6 +163,11 @@ export const MODULOS: ModuloDef[] = [
           { chave: "reativar", rotulo: "Reativar (voltar a Disponível)" },
           { chave: "imprimir", rotulo: "Reimprimir" },
           {
+            chave: "alterar_pagamento",
+            rotulo: "Alterar forma de pagamento",
+            descricao: "Corrigir a forma de pagamento de uma venda já paga, enquanto o caixa dela estiver aberto.",
+          },
+          {
             chave: "alterar_data",
             rotulo: "Alterar data de utilização",
             descricao: "Remarcar um ingresso, um pedido online ou todos os ingressos de um dia em que o parque não abriu.",

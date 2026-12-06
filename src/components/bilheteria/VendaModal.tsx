@@ -12,9 +12,12 @@ import { validarCupom, venderIngressos } from "@/app/(app)/bilheteria/actions";
 import {
   getAutoPrint,
   getPaperWidth,
+  getTicketSize,
   setAutoPrint as saveAutoPrint,
   setPaperWidth as savePaperWidth,
+  setTicketSize as saveTicketSize,
   type PaperWidth,
+  type TicketSize,
 } from "@/lib/print-ingresso";
 
 const FORMAS_PAGAMENTO = ["Dinheiro", "Pix", "Cartão de débito", "Cartão de crédito"];
@@ -63,6 +66,7 @@ export function VendaModal({
   const [error, setError] = useState("");
   const [autoPrint, setAutoPrint] = useState(true);
   const [papel, setPapel] = useState<PaperWidth>("80");
+  const [tamanho, setTamanho] = useState<TicketSize>("grande");
 
   const [cupomInput, setCupomInput] = useState("");
   const [cupomAplicado, setCupomAplicado] = useState<CupomAplicado | null>(null);
@@ -72,6 +76,7 @@ export function VendaModal({
   useEffect(() => {
     setAutoPrint(getAutoPrint());
     setPapel(getPaperWidth());
+    setTamanho(getTicketSize());
   }, []);
 
   const selecionados = itens
@@ -474,6 +479,22 @@ export function VendaModal({
                 >
                   <option value="80">80 mm</option>
                   <option value="58">58 mm</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-2">
+                Tamanho
+                <select
+                  value={tamanho}
+                  onChange={(e) => {
+                    const value = e.target.value as TicketSize;
+                    setTamanho(value);
+                    saveTicketSize(value);
+                  }}
+                  className="h-8 rounded-[4px] border border-gray-300 bg-white px-2 text-sm"
+                >
+                  <option value="grande">Grande</option>
+                  <option value="medio">Médio</option>
+                  <option value="pequeno">Pequeno</option>
                 </select>
               </label>
             </div>

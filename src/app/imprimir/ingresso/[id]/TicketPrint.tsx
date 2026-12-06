@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
+import type { TicketSize } from "@/lib/print-ingresso";
 
 export interface TicketData {
   numero: string;
@@ -23,22 +24,40 @@ const REGRA_TEXTO: Record<TicketData["regraReentrada"], string> = {
   ilimitado: "Acesso ilimitado no dia.",
 };
 
+/**
+ * Medidas de cada tamanho. "grande" é o layout original. Os menores reduzem
+ * fontes, QR Code e espaçamentos (o cupom sai mais curto e gasta menos papel);
+ * o QR Code fica sempre com pelo menos 22 mm para a catraca ler sem esforço.
+ * O espaço final (`rodapeMm`) é a sobra antes da guilhotina da impressora.
+ */
+const TAMANHOS: Record<TicketSize, { fonte: number; qr: { "80": number; "58": number }; espaco: number; rodapeMm: number }> = {
+  grande: { fonte: 1, qr: { "80": 46, "58": 34 }, espaco: 3, rodapeMm: 12 },
+  medio: { fonte: 0.85, qr: { "80": 34, "58": 28 }, espaco: 2, rodapeMm: 10 },
+  pequeno: { fonte: 0.72, qr: { "80": 26, "58": 22 }, espaco: 1.2, rodapeMm: 8 },
+};
+
 export function TicketPrint({
   tickets,
   empresaNome,
   empresaCnpj,
   width,
+  size = "grande",
   auto,
 }: {
   tickets: TicketData[];
   empresaNome: string;
   empresaCnpj: string;
   width: "80" | "58";
+  size?: TicketSize;
   auto: boolean;
 }) {
   // Área imprimível típica: 72mm no papel de 80mm e 48mm no de 58mm.
   const larguraMm = width === "58" ? 48 : 72;
-  const qrMm = width === "58" ? 34 : 46;
+  const medida = TAMANHOS[size];
+  const qrMm = medida.qr[width];
+  const fs = (px: number) => `${Math.round(px * medida.fonte * 10) / 10}px`;
+  const esp = `${medida.espaco}mm`;
+  const compacto = size === "pequeno";
 
   useEffect(() => {
     if (!auto) return;
@@ -53,6 +72,8 @@ export function TicketPrint({
       window.removeEventListener("afterprint", notificar);
     };
   }, [auto]);
+
+  const divisor = <div style={{ borderTop: "1px dashed #000", margin: `${esp} 0` }} />;
 
   return (
     <div className="min-h-screen bg-gray-100 py-6 print:min-h-0 print:bg-white print:py-0">
@@ -77,14 +98,16 @@ export function TicketPrint({
             breakAfter: indice < tickets.length - 1 ? "page" : "auto",
           }}
         >
-          <div style={{ padding: "3mm 2mm 12mm", textAlign: "center" }}>
-            <p style={{ fontSize: "15px", fontWeight: 700, textTransform: "uppercase", lineHeight: 1.2 }}>{empresaNome}</p>
-            {empresaCnpj && <p style={{ fontSize: "10px" }}>CNPJ {empresaCnpj}</p>}
+          <div style={{ padding: `${esp} 2mm ${medida.rodapeMm}mm`, textAlign: "center" }}>
+            <p style={{ fontSize: fs(15), fontWeight: 700, textTransform: "uppercase", lineHeight: 1.2 }}>{empresaNome}</p>
+            {empresaCnpj && <p style={{ fontSize: fs(10) }}>CNPJ {empresaCnpj}</p>}
 
-            <div style={{ borderTop: "1px dashed #000", margin: "3mm 0" }} />
+            {divisor}
 
-            <p style={{ fontSize: "11px", letterSpacing: "1px" }}>INGRESSO</p>
-            <p style={{ fontSize: "16px", fontWeight: 700, lineHeight: 1.2, margin: "1mm 0 3mm" }}>{ticket.tipo}</p>
+            {!compacto && <p style={{ fontSize: fs(11), letterSpacing: "1px" }}>INGRESSO</p>}
+            <p style={{ fontSize: fs(16), fontWeight: 700, lineHeight: 1.2, margin: `${compacto ? 0 : 1}mm 0 ${esp}` }}>
+              {ticket.tipo}
+            </p>
 
             <div style={{ display: "flex", justifyContent: "center" }}>
               <QRCodeSVG
@@ -96,12 +119,12 @@ export function TicketPrint({
               />
             </div>
 
-            <p style={{ fontSize: "15px", fontWeight: 700, margin: "3mm 0 1mm" }}>{ticket.numero}</p>
-            <p style={{ fontSize: "12px" }}>{ticket.comprador}</p>
+            <p style={{ fontSize: fs(15), fontWeight: 700, margin: `${esp} 0 ${compacto ? 0 : 1}mm` }}>{ticket.numero}</p>
+            <p style={{ fontSize: fs(12) }}>{ticket.comprador}</p>
 
-            <div style={{ borderTop: "1px dashed #000", margin: "3mm 0" }} />
+            {divisor}
 
-            <div style={{ fontSize: "12px", textAlign: "left", lineHeight: 1.6 }}>
+            <div style={{ fontSize: fs(12), textAlign: "left", lineHeight: compacto ? 1.35 : 1.6 }}>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <span>{ticket.semExpiracao ? "Validade" : "Válido em"}</span>
                 <strong>{ticket.semExpiracao ? "Sem expiração" : formatDate(ticket.dataUtilizacao)}</strong>
@@ -118,16 +141,20 @@ export function TicketPrint({
               )}
             </div>
 
-            <div style={{ borderTop: "1px dashed #000", margin: "3mm 0" }} />
+            {divisor}
 
-            <p style={{ fontSize: "10px", lineHeight: 1.4 }}>
-              Apresente este QR Code na catraca.
-              <br />
+            <p style={{ fontSize: fs(10), lineHeight: 1.4 }}>
+              {!compacto && (
+                <>
+                  Apresente este QR Code na catraca.
+                  <br />
+                </>
+              )}
               {ticket.semExpiracao
                 ? "Acesso sempre liberado, sem data de validade."
                 : `${REGRA_TEXTO[ticket.regraReentrada]} Válido somente na data indicada.`}
             </p>
-            <p style={{ fontSize: "9px", marginTop: "2mm" }}>Emitido em {formatDateTime(ticket.emitidoEm)}</p>
+            <p style={{ fontSize: fs(9), marginTop: compacto ? "1mm" : "2mm" }}>Emitido em {formatDateTime(ticket.emitidoEm)}</p>
           </div>
         </div>
       ))}

@@ -1,7 +1,30 @@
 export type PaperWidth = "80" | "58";
+/** Tamanho do cupom impresso: "grande" é o layout original. */
+export type TicketSize = "grande" | "medio" | "pequeno";
 
 const WIDTH_KEY = "aquapark:ingresso:papel";
+const SIZE_KEY = "aquapark:ingresso:tamanho";
 const AUTO_KEY = "aquapark:ingresso:imprimir-automatico";
+
+export function parseTicketSize(value: string | null | undefined): TicketSize {
+  return value === "medio" || value === "pequeno" ? value : "grande";
+}
+
+export function getTicketSize(): TicketSize {
+  try {
+    return parseTicketSize(localStorage.getItem(SIZE_KEY));
+  } catch {
+    return "grande";
+  }
+}
+
+export function setTicketSize(size: TicketSize) {
+  try {
+    localStorage.setItem(SIZE_KEY, size);
+  } catch {
+    // sem armazenamento local — a preferência só vale nesta sessão
+  }
+}
 
 export function getPaperWidth(): PaperWidth {
   try {
@@ -52,10 +75,11 @@ export function imprimirIngressos(ingressoIds: string[]) {
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.cssText = "position:fixed;left:-10000px;top:0;width:340px;height:800px;border:0;";
   const w = getPaperWidth();
+  const t = getTicketSize();
   iframe.src =
     ingressoIds.length === 1
-      ? `/imprimir/ingresso/${ingressoIds[0]}?w=${w}&auto=1`
-      : `/imprimir/ingresso/lote?ids=${ingressoIds.join(",")}&w=${w}&auto=1`;
+      ? `/imprimir/ingresso/${ingressoIds[0]}?w=${w}&t=${t}&auto=1`
+      : `/imprimir/ingresso/lote?ids=${ingressoIds.join(",")}&w=${w}&t=${t}&auto=1`;
 
   const remover = () => {
     window.removeEventListener("message", onMessage);

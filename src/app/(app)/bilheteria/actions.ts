@@ -242,6 +242,71 @@ export async function reativarIngresso(id: string) {
   return { success: true };
 }
 
+/**
+ * Corrige a forma de pagamento de um ingresso já vendido (ex: o operador
+ * marcou "Dinheiro" e o cliente pagou no Pix). Troca a forma em todos os
+ * lançamentos de `pagamentos` do ingresso — o valor e o caixa continuam os
+ * mesmos, então o fechamento e os relatórios passam a somar na forma certa.
+ * Com pagamento dividido, a venda inteira daquele ingresso passa para a forma nova.
+ *
+ * Só enquanto o caixa da venda estiver aberto: num caixa já fechado o
+ * dinheiro esperado ficou gravado no fechamento e deixaria de bater. Para
+ * corrigir uma venda de caixa fechado, reabra o caixa antes.
+ */
+export async function alterarFormaPagamento(id: string, novaForma: string) {
+  const negado = await exigirPermissao("ingressos.alterar_pagamento");
+  if (negado) return { error: negado.error };
+  if (!FORMAS_PAGAMENTO.includes(novaForma)) return { error: "Selecione a forma de pagamento." };
+
+  const supabase = await createClient();
+  const { data: ingresso } = await supabase
+    .from("ingressos")
+    .select("id, status, valor, forma_pagamento, pedido_online_id, cortesia_mes")
+    .eq("id", id)
+    .maybeSingle();
+  if (!ingresso) return { error: "Ingresso não encontrado." };
+  if (ingresso.pedido_online_id) return { error: "Ingresso comprado online: o pagamento foi feito pela Asaas e não pode ser alterado aqui." };
+  if (ingresso.cortesia_mes || Number(ingresso.valor) <= 0) return { error: "Este ingresso não teve pagamento." };
+  if (ingresso.status === "Cancelado") return { error: "Ingresso cancelado: o pagamento já foi estornado." };
+  if (ingresso.forma_pagamento === novaForma) return { error: "O ingresso já está com essa forma de pagamento." };
+
+  const { data: pagamentos, error: pagError } = await supabase
+    .from("pagamentos")
+    .select("id, caixa_id")
+    .eq("ingresso_id", id)
+    .gt("valor", 0);
+  if (pagError) return { error: pagError.message };
+  if (!pagamentos || pagamentos.length === 0) return { error: "Não foi encontrado o lançamento de pagamento deste ingresso." };
+
+  const caixaIds = Array.from(new Set(pagamentos.map((p) => p.caixa_id as string | null).filter((c): c is string => !!c)));
+  if (caixaIds.length > 0) {
+    const { data: caixas, error: caixaError } = await supabase.from("caixas").select("numero, status").in("id", caixaIds);
+    if (caixaError) return { error: caixaError.message };
+    const fechado = (caixas ?? []).find((c) => c.status !== "Aberto");
+    if (fechado) {
+      return { error: `O caixa ${fechado.numero} desta venda já foi fechado. Reabra o caixa para alterar a forma de pagamento.` };
+    }
+  }
+
+  const { error: updPagError } = await supabase
+    .from("pagamentos")
+    .update({ forma_pagamento: novaForma })
+    .in(
+      "id",
+      pagamentos.map((p) => p.id as string),
+    );
+  if (updPagError) return { error: updPagError.message };
+
+  const { error } = await supabase.from("ingressos").update({ forma_pagamento: novaForma }).eq("id", id);
+  if (error) return { error: error.message };
+
+  revalidate();
+  revalidatePath("/caixa");
+  revalidatePath("/financeiro");
+  revalidatePath("/relatorios");
+  return { success: true };
+}
+
 // ---------------------------------------------------------------------------
 // Cupons de desconto
 // ---------------------------------------------------------------------------
