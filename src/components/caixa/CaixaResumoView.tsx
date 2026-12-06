@@ -8,20 +8,68 @@ export function CaixaResumoView({ resumo }: { resumo: CaixaResumo }) {
   const { caixa } = resumo;
   const formas = Object.entries(resumo.porForma).sort((a, b) => b[1] - a[1]);
   const fechado = caixa.status === "Fechado";
+  const vendasDinheiro = resumo.porForma["Dinheiro"] ?? 0;
+
+  const infoDinheiro = [
+    fechado
+      ? "Quanto deveria haver de dinheiro físico na gaveta no momento do fechamento (valor gravado ao fechar)."
+      : "Quanto deve haver agora de dinheiro físico na gaveta. Pix e cartões não entram aqui.",
+    "",
+    "Conta:",
+    `  Fundo de abertura  ${formatCurrency(caixa.valorAbertura)}`,
+    `+ Suprimentos  ${formatCurrency(resumo.suprimentos)}`,
+    `− Sangrias  ${formatCurrency(resumo.sangrias)}`,
+    `+ Vendas em dinheiro, já sem estornos  ${formatCurrency(vendasDinheiro)}`,
+  ].join("\n");
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <KpiCard label="Fundo de abertura" value={formatCurrency(caixa.valorAbertura)} icon={Wallet} tone="neutral" />
-        <KpiCard label="Suprimentos" value={formatCurrency(resumo.suprimentos)} icon={PlusCircle} tone="success" />
-        <KpiCard label="Sangrias" value={formatCurrency(resumo.sangrias)} icon={MinusCircle} tone="danger" />
-        <KpiCard label="Vendas" value={formatCurrency(resumo.vendas)} icon={ShoppingCart} tone="primary" />
-        <KpiCard label="Estornos" value={formatCurrency(resumo.estornos)} icon={Undo2} tone="warning" />
+        <KpiCard
+          label="Fundo de abertura"
+          value={formatCurrency(caixa.valorAbertura)}
+          icon={Wallet}
+          tone="neutral"
+          info="Dinheiro (troco) que já estava na gaveta quando o caixa foi aberto. Não é venda."
+        />
+        <KpiCard
+          label="Suprimentos"
+          value={formatCurrency(resumo.suprimentos)}
+          icon={PlusCircle}
+          tone="success"
+          info="Dinheiro colocado na gaveta durante o dia (ex: reforço de troco). Não é venda e não entra no total de Vendas."
+        />
+        <KpiCard
+          label="Sangrias"
+          value={formatCurrency(resumo.sangrias)}
+          icon={MinusCircle}
+          tone="danger"
+          info="Dinheiro retirado da gaveta durante o dia (ex: levado ao cofre). Sai do Dinheiro em caixa."
+        />
+        <KpiCard
+          label="Vendas"
+          value={formatCurrency(resumo.vendas)}
+          icon={ShoppingCart}
+          tone="primary"
+          info={
+            "Total de ingressos vendidos neste caixa, somando todas as formas: dinheiro, Pix e cartões.\n\n" +
+            "NÃO inclui o fundo de abertura nem os suprimentos, e não desconta os estornos. " +
+            "Veja quanto entrou em cada forma em \"Recebimentos por forma de pagamento\"."
+          }
+        />
+        <KpiCard
+          label="Estornos"
+          value={formatCurrency(resumo.estornos)}
+          icon={Undo2}
+          tone="warning"
+          info="Valor devolvido de ingressos cancelados neste caixa, em todas as formas. Os estornos em dinheiro saem do Dinheiro em caixa."
+        />
         <KpiCard
           label={fechado ? "Dinheiro esperado (fechamento)" : "Dinheiro em caixa"}
           value={formatCurrency(resumo.dinheiroEsperado)}
           icon={Coins}
           tone="info"
+          info={infoDinheiro}
         />
       </div>
 

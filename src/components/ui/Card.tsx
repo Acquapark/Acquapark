@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { LucideIcon } from "lucide-react";
+import { Info, LucideIcon } from "lucide-react";
 
 export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
@@ -35,6 +35,8 @@ interface KpiCardProps {
   trend?: { value: string; positive: boolean };
   /** Linha de apoio discreta sob o valor (ex: detalhe de como o número foi calculado). */
   hint?: string;
+  /** Explicação do número, mostrada ao passar o mouse (ou focar) no ícone de ajuda ao lado do título. */
+  info?: string;
 }
 
 const toneIconClasses: Record<NonNullable<KpiCardProps["tone"]>, string> = {
@@ -46,12 +48,32 @@ const toneIconClasses: Record<NonNullable<KpiCardProps["tone"]>, string> = {
   info: "bg-info-50 text-primary-600",
 };
 
-export function KpiCard({ label, value, icon: Icon, tone = "primary", trend, hint }: KpiCardProps) {
+export function KpiCard({ label, value, icon: Icon, tone = "primary", trend, hint, info }: KpiCardProps) {
   return (
     <Card className="p-4">
       <div className="flex items-start justify-between">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-gray-500">{label}</p>
+          <div className="flex items-center gap-1">
+            <p className="text-xs font-medium text-gray-500">{label}</p>
+            {info && (
+              <span className="group relative inline-flex">
+                <span
+                  tabIndex={0}
+                  role="img"
+                  aria-label={info}
+                  className="inline-flex cursor-help text-gray-400 outline-none hover:text-gray-600 focus-visible:text-gray-600"
+                >
+                  <Info size={13} strokeWidth={2} />
+                </span>
+                <span
+                  role="tooltip"
+                  className="pointer-events-none invisible absolute top-full -left-2 z-20 mt-1.5 w-72 rounded-[6px] bg-gray-900 px-3 py-2 text-xs leading-relaxed font-normal whitespace-pre-line text-white opacity-0 shadow-lg transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100"
+                >
+                  {info}
+                </span>
+              </span>
+            )}
+          </div>
           <p className="mt-1.5 truncate text-xl font-semibold text-gray-900 lg:text-2xl" title={value}>
             {value}
           </p>
